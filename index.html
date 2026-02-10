@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trò Choi Ph?n ?ng Nhi?t</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+      font-family: 'Quicksand', sans-serif;
+    }
+    
+    .card {
+      cursor: grab;
+      transition: all 0.3s ease;
+      user-select: none;
+    }
+    
+    .card:active {
+      cursor: grabbing;
+    }
+    
+    .card.dragging {
+      opacity: 0.7;
+      transform: scale(1.05) rotate(2deg);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+      z-index: 1000;
+    }
+    
+    .house {
+      transition: all 0.3s ease;
+    }
+    
+    .house.drag-over {
+      transform: scale(1.05);
+      filter: brightness(1.1);
+    }
+    
+    .house-red.drag-over {
+      box-shadow: 0 0 30px rgba(239, 68, 68, 0.6);
+    }
+    
+    .house-blue.drag-over {
+      box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
+    }
+    
+    .card-placed {
+      animation: cardPlace 0.4s ease;
+    }
+    
+    @keyframes cardPlace {
+      0% { transform: scale(1.2); opacity: 0.5; }
+      50% { transform: scale(0.9); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    
+    .bounce {
+      animation: bounce 0.5s ease infinite;
+    }
+    
+    @keyframes confetti {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100px) rotate(720deg); opacity: 0; }
+    }
+    
+    .confetti {
+      position: absolute;
+      animation: confetti 1s ease forwards;
+    }
+    
+    .toast {
+      animation: slideIn 0.3s ease;
+    }
+    
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    
+    .shake {
+      animation: shake 0.3s ease;
+    }
+    
+    .gradient-bg {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+    }
+    
+    .glass {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full gradient-bg overflow-auto">
+  <div id="app" class="h-full w-full p-4"><!-- Login Screen -->
+   <div id="login-screen" class="h-full flex items-center justify-center">
+    <div class="glass rounded-3xl p-8 shadow-2xl max-w-md w-full mx-auto">
+     <div class="text-center mb-8">
+      <div class="text-6xl mb-4">
+       ??
+      </div>
+      <h1 id="login-title" class="text-3xl font-bold text-purple-700 mb-2">Trò Choi Ph?n ?ng Nhi?t</h1>
+      <p class="text-gray-600">Kéo th? các ph?n ?ng vào dúng ngôi nhà!</p>
+     </div>
+     <div class="space-y-4">
+      <div><label class="block text-sm font-semibold text-gray-700 mb-2">?? H? và tên h?c sinh</label> <input type="text" id="student-name" placeholder="Nh?p h? tên..." class="w-full px-4 py-3 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:outline-none transition">
+      </div>
+      <div><label class="block text-sm font-semibold text-gray-700 mb-2">?? L?p</label> <input type="text" id="student-class" placeholder="Ví d?: 10A1..." class="w-full px-4 py-3 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:outline-none transition">
+      </div><button onclick="startGame()" class="w-full py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl hover:from-purple-700 hover:to-pink-700 transition transform hover:scale-105 shadow-lg mt-6"> ?? B?t Ð?u Choi </button>
+     </div>
+     <p id="login-error" class="text-red-500 text-center mt-4 hidden">Vui lòng nh?p d?y d? thông tin!</p>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="game-screen" class="h-full hidden"><!-- Header -->
+    <div class="glass rounded-2xl p-4 mb-4 shadow-lg">
+     <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4"><span id="player-info" class="text-purple-700 font-semibold">?? H?c sinh</span>
+      </div>
+      <h1 id="game-title" class="text-xl md:text-2xl font-bold text-purple-700 text-center">?? Ph?n ?ng T?a Nhi?t &amp; Thu Nhi?t</h1>
+      <div class="flex items-center gap-4">
+       <div class="bg-yellow-100 px-4 py-2 rounded-xl"><span class="text-yellow-700 font-bold">? Ði?m: <span id="score">0</span></span>
+       </div>
+       <div class="bg-blue-100 px-4 py-2 rounded-xl"><span class="text-blue-700 font-bold">?? <span id="timer">00:00</span></span>
+       </div>
+      </div>
+     </div>
+    </div><!-- Houses -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6"><!-- Red House - Exothermic -->
+     <div id="red-house" class="house house-red bg-gradient-to-b from-red-400 to-red-600 rounded-3xl p-4 min-h-64 relative shadow-xl">
+      <div class="absolute -top-8 left-1/2 transform -translate-x-1/2">
+       <svg width="120" height="80" viewbox="0 0 120 80"><polygon points="60,0 120,50 100,50 100,80 20,80 20,50 0,50" fill="#dc2626" /> <rect x="45" y="55" width="30" height="25" fill="#92400e" /> <rect x="70" y="35" width="15" height="15" fill="#fbbf24" /> <text x="60" y="25" text-anchor="middle" fill="white" font-size="14" font-weight="bold">
+         ??
+        </text>
+       </svg>
+      </div>
+      <div class="mt-16 text-center">
+       <h2 id="red-house-title" class="text-xl font-bold text-white mb-2 drop-shadow-lg">?? PH?N ?NG T?A NHI?T</h2>
+       <p class="text-red-100 text-sm mb-4">(T?a ra nang lu?ng, làm nóng)</p>
+      </div>
+      <div id="red-drop-zone" class="flex flex-wrap gap-2 justify-center min-h-32 p-2 bg-red-500/30 rounded-xl border-2 border-dashed border-red-200">
+      </div>
+     </div><!-- Blue House - Endothermic -->
+     <div id="blue-house" class="house house-blue bg-gradient-to-b from-blue-400 to-blue-600 rounded-3xl p-4 min-h-64 relative shadow-xl">
+      <div class="absolute -top-8 left-1/2 transform -translate-x-1/2">
+       <svg width="120" height="80" viewbox="0 0 120 80"><polygon points="60,0 120,50 100,50 100,80 20,80 20,50 0,50" fill="#2563eb" /> <rect x="45" y="55" width="30" height="25" fill="#92400e" /> <rect x="70" y="35" width="15" height="15" fill="#93c5fd" /> <text x="60" y="25" text-anchor="middle" fill="white" font-size="14" font-weight="bold">
+         ??
+        </text>
+       </svg>
+      </div>
+      <div class="mt-16 text-center">
+       <h2 id="blue-house-title" class="text-xl font-bold text-white mb-2 drop-shadow-lg">?? PH?N ?NG THU NHI?T</h2>
+       <p class="text-blue-100 text-sm mb-4">(H?p th? nang lu?ng, làm l?nh)</p>
+      </div>
+      <div id="blue-drop-zone" class="flex flex-wrap gap-2 justify-center min-h-32 p-2 bg-blue-500/30 rounded-xl border-2 border-dashed border-blue-200">
+      </div>
+     </div>
+    </div><!-- Cards Area -->
+    <div class="glass rounded-2xl p-4 shadow-lg">
+     <h3 class="text-center text-purple-700 font-bold mb-4">?? Kéo các th? vào ngôi nhà phù h?p:</h3>
+     <div id="cards-container" class="flex flex-wrap gap-3 justify-center">
+     </div>
+    </div><!-- Check Button -->
+    <div class="text-center mt-6"><button id="check-btn" onclick="checkAnswers()" class="px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold text-xl rounded-2xl hover:from-green-600 hover:to-emerald-700 transition transform hover:scale-105 shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"> ? Ki?m Tra K?t Qu? </button>
+    </div>
+   </div><!-- Result Screen -->
+   <div id="result-screen" class="h-full hidden flex items-center justify-center">
+    <div class="glass rounded-3xl p-8 shadow-2xl max-w-lg w-full mx-auto text-center relative overflow-hidden">
+     <div id="confetti-container"></div>
+     <div id="result-icon" class="text-8xl mb-4">
+      ??
+     </div>
+     <h2 id="result-title" class="text-3xl font-bold text-purple-700 mb-4">K?t Qu?</h2>
+     <div class="space-y-4 mb-6">
+      <div class="bg-purple-100 rounded-xl p-4">
+       <p class="text-purple-700"><strong>?? H?c sinh:</strong> <span id="result-name"></span></p>
+       <p class="text-purple-700"><strong>?? L?p:</strong> <span id="result-class"></span></p>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+       <div class="bg-yellow-100 rounded-xl p-4">
+        <div class="text-4xl font-bold text-yellow-600" id="result-score">
+         0
+        </div>
+        <div class="text-yellow-700">
+         ? Ði?m s?
+        </div>
+       </div>
+       <div class="bg-blue-100 rounded-xl p-4">
+        <div class="text-4xl font-bold text-blue-600" id="result-time">
+         00:00
+        </div>
+        <div class="text-blue-700">
+         ?? Th?i gian
+        </div>
+       </div>
+      </div>
+      <div class="bg-green-100 rounded-xl p-4">
+       <p class="text-green-700"><strong>? S? câu dúng:</strong> <span id="result-correct">0</span>/10</p>
+       <p class="text-red-600"><strong>? S? câu sai:</strong> <span id="result-wrong">0</span></p>
+      </div>
+      <div id="result-message" class="text-lg font-semibold"></div>
+     </div><button onclick="restartGame()" class="px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl hover:from-purple-700 hover:to-pink-700 transition transform hover:scale-105 shadow-lg"> ?? Choi L?i </button>
+    </div>
+   </div><!-- Toast Container -->
+   <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2"></div>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      game_title: "Trò Choi Ph?n ?ng Nhi?t",
+      red_house_label: "Ph?n ?ng t?a nhi?t",
+      blue_house_label: "Ph?n ?ng thu nhi?t"
+    };
+
+    let config = { ...defaultConfig };
+
+    // Game data
+    const reactions = [
+      { id: 1, text: "Hòa tan KBr vào nu?c làm cho nu?c tr? nên l?nh", type: "endothermic", icon: "??" },
+      { id: 2, text: "Nung dá vôi CaCO3", type: "endothermic", icon: "??" },
+      { id: 3, text: "Nhi?t phân KClO3", type: "endothermic", icon: "??" },
+      { id: 4, text: "Th? viên vitamin C s?i vào c?c nu?c d? gi?i khát", type: "endothermic", icon: "??" },
+      { id: 5, text: "Hòa tan d?m urê vào nu?c th?y nu?c mát", type: "endothermic", icon: "???" },
+      { id: 6, text: "H2SO4 d?c khi thêm vào nu?c làm cho nu?c nóng lên", type: "exothermic", icon: "??" },
+      { id: 7, text: "Ð?t cháy than, c?i", type: "exothermic", icon: "??" },
+      { id: 8, text: "Quá trình tôi vôi", type: "exothermic", icon: "??" },
+      { id: 9, text: "Quá trình ch?y c?a con ngu?i", type: "exothermic", icon: "??" },
+      { id: 10, text: "Ð?t m?t ng?n n?n", type: "exothermic", icon: "???" }
+    ];
+
+    // Game state
+    let gameState = {
+      studentName: "",
+      studentClass: "",
+      score: 0,
+      startTime: null,
+      timerInterval: null,
+      placedCards: {
+        red: [],
+        blue: []
+      },
+      draggedCard: null
+    };
+
+    // Shuffle array
+    function shuffleArray(array) {
+      const shuffled = [...array];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    // Show toast notification
+    function showToast(message, type = "info") {
+      const toast = document.createElement("div");
+      const bgColor = type === "success" ? "bg-green-500" : type === "error" ? "bg-red-500" : "bg-blue-500";
+      toast.className = `toast ${bgColor} text-white px-6 py-3 rounded-xl shadow-lg font-semibold`;
+      toast.textContent = message;
+      document.getElementById("toast-container").appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Start game
+    function startGame() {
+      const name = document.getElementById("student-name").value.trim();
+      const studentClass = document.getElementById("student-class").value.trim();
+      
+      if (!name || !studentClass) {
+        document.getElementById("login-error").classList.remove("hidden");
+        return;
+      }
+      
+      gameState.studentName = name;
+      gameState.studentClass = studentClass;
+      gameState.score = 0;
+      gameState.placedCards = { red: [], blue: [] };
+      gameState.startTime = Date.now();
+      
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("game-screen").classList.remove("hidden");
+      document.getElementById("player-info").textContent = `?? ${name} - ${studentClass}`;
+      document.getElementById("score").textContent = "0";
+      
+      // Start timer
+      gameState.timerInterval = setInterval(updateTimer, 1000);
+      
+      // Create cards
+      createCards();
+    }
+
+    // Update timer
+    function updateTimer() {
+      const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+      const minutes = Math.floor(elapsed / 60).toString().padStart(2, "0");
+      const seconds = (elapsed % 60).toString().padStart(2, "0");
+      document.getElementById("timer").textContent = `${minutes}:${seconds}`;
+    }
+
+    // Create cards
+    function createCards() {
+      const container = document.getElementById("cards-container");
+      container.innerHTML = "";
+      
+      const shuffled = shuffleArray(reactions);
+      
+      shuffled.forEach(reaction => {
+        const card = document.createElement("div");
+        card.className = "card bg-white rounded-xl p-3 shadow-lg border-2 border-purple-200 hover:border-purple-400 hover:shadow-xl max-w-xs";
+        card.draggable = true;
+        card.dataset.id = reaction.id;
+        card.dataset.type = reaction.type;
+        card.innerHTML = `
+          <div class="flex items-start gap-2">
+            <span class="text-2xl">${reaction.icon}</span>
+            <p class="text-sm font-medium text-gray-700">${reaction.text}</p>
+          </div>
+        `;
+        
+        // Drag events
+        card.addEventListener("dragstart", handleDragStart);
+        card.addEventListener("dragend", handleDragEnd);
+        
+        // Touch events for mobile
+        card.addEventListener("touchstart", handleTouchStart, { passive: false });
+        card.addEventListener("touchmove", handleTouchMove, { passive: false });
+        card.addEventListener("touchend", handleTouchEnd);
+        
+        container.appendChild(card);
+      });
+      
+      // Setup drop zones
+      setupDropZones();
+    }
+
+    // Drag handlers
+    function handleDragStart(e) {
+      gameState.draggedCard = e.target.closest(".card");
+      gameState.draggedCard.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    }
+
+    function handleDragEnd(e) {
+      if (gameState.draggedCard) {
+        gameState.draggedCard.classList.remove("dragging");
+        gameState.draggedCard = null;
+      }
+      document.querySelectorAll(".house").forEach(h => h.classList.remove("drag-over"));
+    }
+
+    // Touch handlers for mobile
+    let touchClone = null;
+    let touchStartX, touchStartY;
+
+    function handleTouchStart(e) {
+      const card = e.target.closest(".card");
+      if (!card) return;
+      
+      e.preventDefault();
+      gameState.draggedCard = card;
+      
+      const touch = e.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      
+      // Create visual clone
+      touchClone = card.cloneNode(true);
+      touchClone.style.position = "fixed";
+      touchClone.style.zIndex = "9999";
+      touchClone.style.pointerEvents = "none";
+      touchClone.style.opacity = "0.8";
+      touchClone.style.transform = "scale(1.05) rotate(2deg)";
+      touchClone.style.width = card.offsetWidth + "px";
+      document.body.appendChild(touchClone);
+      
+      updateClonePosition(touch.clientX, touch.clientY);
+      card.style.opacity = "0.3";
+    }
+
+    function handleTouchMove(e) {
+      if (!touchClone || !gameState.draggedCard) return;
+      e.preventDefault();
+      
+      const touch = e.touches[0];
+      updateClonePosition(touch.clientX, touch.clientY);
+      
+      // Check if over drop zone
+      const redHouse = document.getElementById("red-house");
+      const blueHouse = document.getElementById("blue-house");
+      
+      const redRect = redHouse.getBoundingClientRect();
+      const blueRect = blueHouse.getBoundingClientRect();
+      
+      redHouse.classList.remove("drag-over");
+      blueHouse.classList.remove("drag-over");
+      
+      if (isOverElement(touch.clientX, touch.clientY, redRect)) {
+        redHouse.classList.add("drag-over");
+      } else if (isOverElement(touch.clientX, touch.clientY, blueRect)) {
+        blueHouse.classList.add("drag-over");
+      }
+    }
+
+    function handleTouchEnd(e) {
+      if (!touchClone || !gameState.draggedCard) return;
+      
+      const touch = e.changedTouches[0];
+      const redHouse = document.getElementById("red-house");
+      const blueHouse = document.getElementById("blue-house");
+      
+      const redRect = redHouse.getBoundingClientRect();
+      const blueRect = blueHouse.getBoundingClientRect();
+      
+      if (isOverElement(touch.clientX, touch.clientY, redRect)) {
+        placeCard("red");
+      } else if (isOverElement(touch.clientX, touch.clientY, blueRect)) {
+        placeCard("blue");
+      } else {
+        gameState.draggedCard.style.opacity = "1";
+      }
+      
+      // Cleanup
+      if (touchClone) {
+        touchClone.remove();
+        touchClone = null;
+      }
+      
+      redHouse.classList.remove("drag-over");
+      blueHouse.classList.remove("drag-over");
+      gameState.draggedCard = null;
+    }
+
+    function updateClonePosition(x, y) {
+      if (touchClone) {
+        touchClone.style.left = (x - touchClone.offsetWidth / 2) + "px";
+        touchClone.style.top = (y - touchClone.offsetHeight / 2) + "px";
+      }
+    }
+
+    function isOverElement(x, y, rect) {
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+
+    // Setup drop zones
+    function setupDropZones() {
+      const redHouse = document.getElementById("red-house");
+      const blueHouse = document.getElementById("blue-house");
+      
+      [redHouse, blueHouse].forEach(house => {
+        house.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          house.classList.add("drag-over");
+        });
+        
+        house.addEventListener("dragleave", () => {
+          house.classList.remove("drag-over");
+        });
+        
+        house.addEventListener("drop", (e) => {
+          e.preventDefault();
+          house.classList.remove("drag-over");
+          
+          const zone = house.id === "red-house" ? "red" : "blue";
+          placeCard(zone);
+        });
+      });
+    }
+
+    // Place card in zone
+    function placeCard(zone) {
+      if (!gameState.draggedCard) return;
+      
+      const cardId = parseInt(gameState.draggedCard.dataset.id);
+      const cardType = gameState.draggedCard.dataset.type;
+      
+      // Check if already placed
+      if (gameState.placedCards.red.includes(cardId) || gameState.placedCards.blue.includes(cardId)) {
+        return;
+      }
+      
+      // Add to zone
+      gameState.placedCards[zone].push(cardId);
+      
+      // Move card to drop zone
+      const dropZone = document.getElementById(`${zone}-drop-zone`);
+      const miniCard = document.createElement("div");
+      miniCard.className = "card-placed bg-white/90 rounded-lg p-2 text-xs font-medium shadow cursor-pointer hover:bg-white";
+      miniCard.dataset.id = cardId;
+      miniCard.dataset.zone = zone;
+      
+      const reaction = reactions.find(r => r.id === cardId);
+      miniCard.innerHTML = `<span>${reaction.icon}</span> <span class="hidden md:inline">${reaction.text.substring(0, 30)}...</span>`;
+      miniCard.title = reaction.text;
+      
+      // Click to remove
+      miniCard.addEventListener("click", () => removeCard(cardId, zone));
+      
+      dropZone.appendChild(miniCard);
+      
+      // Remove original card
+      gameState.draggedCard.remove();
+      gameState.draggedCard = null;
+      
+      showToast(`?? Ðã th? th? vào nhà ${zone === "red" ? "d?" : "xanh"}!`, "info");
+    }
+
+    // Remove card from zone
+    function removeCard(cardId, zone) {
+      // Remove from placed cards
+      gameState.placedCards[zone] = gameState.placedCards[zone].filter(id => id !== cardId);
+      
+      // Remove mini card
+      const dropZone = document.getElementById(`${zone}-drop-zone`);
+      const miniCard = dropZone.querySelector(`[data-id="${cardId}"]`);
+      if (miniCard) miniCard.remove();
+      
+      // Add back to cards container
+      const reaction = reactions.find(r => r.id === cardId);
+      const container = document.getElementById("cards-container");
+      
+      const card = document.createElement("div");
+      card.className = "card bg-white rounded-xl p-3 shadow-lg border-2 border-purple-200 hover:border-purple-400 hover:shadow-xl max-w-xs";
+      card.draggable = true;
+      card.dataset.id = reaction.id;
+      card.dataset.type = reaction.type;
+      card.innerHTML = `
+        <div class="flex items-start gap-2">
+          <span class="text-2xl">${reaction.icon}</span>
+          <p class="text-sm font-medium text-gray-700">${reaction.text}</p>
+        </div>
+      `;
+      
+      card.addEventListener("dragstart", handleDragStart);
+      card.addEventListener("dragend", handleDragEnd);
+      card.addEventListener("touchstart", handleTouchStart, { passive: false });
+      card.addEventListener("touchmove", handleTouchMove, { passive: false });
+      card.addEventListener("touchend", handleTouchEnd);
+      
+      container.appendChild(card);
+      showToast("?? Ðã tr? th? v?!", "info");
+    }
+
+    // Check answers
+    function checkAnswers() {
+      // Stop timer
+      clearInterval(gameState.timerInterval);
+      
+      let correctCount = 0;
+      let wrongCount = 0;
+      
+      // Check red house (exothermic)
+      gameState.placedCards.red.forEach(cardId => {
+        const reaction = reactions.find(r => r.id === cardId);
+        if (reaction.type === "exothermic") {
+          correctCount++;
+        } else {
+          wrongCount++;
+        }
+      });
+      
+      // Check blue house (endothermic)
+      gameState.placedCards.blue.forEach(cardId => {
+        const reaction = reactions.find(r => r.id === cardId);
+        if (reaction.type === "endothermic") {
+          correctCount++;
+        } else {
+          wrongCount++;
+        }
+      });
+      
+      // Calculate score
+      gameState.score = correctCount - wrongCount;
+      if (gameState.score < 0) gameState.score = 0;
+      
+      // Play sound effect
+      if (correctCount === 10 && wrongCount === 0) {
+        playTingTing();
+        createConfetti();
+      } else {
+        playErrorSound();
+      }
+      
+      // Show result
+      showResult(correctCount, wrongCount);
+    }
+
+    // Play ting ting sound
+    function playTingTing() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // First ting
+        const osc1 = audioContext.createOscillator();
+        const gain1 = audioContext.createGain();
+        osc1.connect(gain1);
+        gain1.connect(audioContext.destination);
+        osc1.frequency.value = 1200;
+        osc1.type = "sine";
+        gain1.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gain1.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+        osc1.start(audioContext.currentTime);
+        osc1.stop(audioContext.currentTime + 0.3);
+        
+        // Second ting
+        const osc2 = audioContext.createOscillator();
+        const gain2 = audioContext.createGain();
+        osc2.connect(gain2);
+        gain2.connect(audioContext.destination);
+        osc2.frequency.value = 1500;
+        osc2.type = "sine";
+        gain2.gain.setValueAtTime(0.3, audioContext.currentTime + 0.15);
+        gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.45);
+        osc2.start(audioContext.currentTime + 0.15);
+        osc2.stop(audioContext.currentTime + 0.45);
+      } catch (e) {
+        console.log("Audio not supported");
+      }
+    }
+
+    // Play error sound
+    function playErrorSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.frequency.value = 300;
+        osc.type = "sawtooth";
+        gain.gain.setValueAtTime(0.2, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+        osc.start(audioContext.currentTime);
+        osc.stop(audioContext.currentTime + 0.3);
+      } catch (e) {
+        console.log("Audio not supported");
+      }
+    }
+
+    // Create confetti
+    function createConfetti() {
+      const container = document.getElementById("confetti-container");
+      const colors = ["#f59e0b", "#ef4444", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899"];
+      
+      for (let i = 0; i < 50; i++) {
+        const confetti = document.createElement("div");
+        confetti.className = "confetti";
+        confetti.style.left = Math.random() * 100 + "%";
+        confetti.style.top = "-20px";
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.width = "10px";
+        confetti.style.height = "10px";
+        confetti.style.borderRadius = Math.random() > 0.5 ? "50%" : "0";
+        confetti.style.animationDelay = Math.random() * 0.5 + "s";
+        container.appendChild(confetti);
+        
+        setTimeout(() => confetti.remove(), 1500);
+      }
+    }
+
+    // Show result screen
+    function showResult(correctCount, wrongCount) {
+      document.getElementById("game-screen").classList.add("hidden");
+      document.getElementById("result-screen").classList.remove("hidden");
+      
+      const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+      const minutes = Math.floor(elapsed / 60).toString().padStart(2, "0");
+      const seconds = (elapsed % 60).toString().padStart(2, "0");
+      
+      document.getElementById("result-name").textContent = gameState.studentName;
+      document.getElementById("result-class").textContent = gameState.studentClass;
+      document.getElementById("result-score").textContent = gameState.score;
+      document.getElementById("result-time").textContent = `${minutes}:${seconds}`;
+      document.getElementById("result-correct").textContent = correctCount;
+      document.getElementById("result-wrong").textContent = wrongCount;
+      
+      const messageEl = document.getElementById("result-message");
+      const iconEl = document.getElementById("result-icon");
+      const titleEl = document.getElementById("result-title");
+      
+      if (correctCount === 10 && wrongCount === 0) {
+        iconEl.textContent = "??";
+        iconEl.classList.add("bounce");
+        titleEl.textContent = "XU?T S?C!";
+        titleEl.className = "text-3xl font-bold text-yellow-600 mb-4";
+        messageEl.textContent = "?? Chúc m?ng! B?n dã tr? l?i dúng t?t c?!";
+        messageEl.className = "text-lg font-semibold text-green-600";
+      } else if (correctCount >= 7) {
+        iconEl.textContent = "?";
+        titleEl.textContent = "T?t l?m!";
+        titleEl.className = "text-3xl font-bold text-blue-600 mb-4";
+        messageEl.textContent = "?? B?n dã làm r?t t?t! Hãy c? g?ng thêm nhé!";
+        messageEl.className = "text-lg font-semibold text-blue-600";
+      } else if (correctCount >= 5) {
+        iconEl.textContent = "??";
+        titleEl.textContent = "C?n c? g?ng thêm";
+        titleEl.className = "text-3xl font-bold text-orange-600 mb-4";
+        messageEl.textContent = "?? Hãy ôn t?p thêm v? ph?n ?ng t?a nhi?t và thu nhi?t!";
+        messageEl.className = "text-lg font-semibold text-orange-600";
+      } else {
+        iconEl.textContent = "??";
+        titleEl.textContent = "C?n h?c thêm";
+        titleEl.className = "text-3xl font-bold text-red-600 mb-4";
+        messageEl.textContent = "?? Hãy d?c l?i bài h?c và th? l?i nhé!";
+        messageEl.className = "text-lg font-semibold text-red-600";
+      }
+    }
+
+    // Restart game
+    function restartGame() {
+      document.getElementById("result-screen").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("login-error").classList.add("hidden");
+      
+      // Reset form
+      document.getElementById("student-name").value = gameState.studentName;
+      document.getElementById("student-class").value = gameState.studentClass;
+      
+      // Reset drop zones
+      document.getElementById("red-drop-zone").innerHTML = "";
+      document.getElementById("blue-drop-zone").innerHTML = "";
+      
+      // Reset confetti container
+      document.getElementById("confetti-container").innerHTML = "";
+    }
+
+    // Config change handler
+    async function onConfigChange(newConfig) {
+      document.getElementById("login-title").textContent = newConfig.game_title || defaultConfig.game_title;
+      document.getElementById("game-title").textContent = `?? ${newConfig.game_title || defaultConfig.game_title}`;
+      document.getElementById("red-house-title").textContent = `?? ${(newConfig.red_house_label || defaultConfig.red_house_label).toUpperCase()}`;
+      document.getElementById("blue-house-title").textContent = `?? ${(newConfig.blue_house_label || defaultConfig.blue_house_label).toUpperCase()}`;
+    }
+
+    // Initialize SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (cfg) => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["game_title", cfg.game_title || defaultConfig.game_title],
+          ["red_house_label", cfg.red_house_label || defaultConfig.red_house_label],
+          ["blue_house_label", cfg.blue_house_label || defaultConfig.blue_house_label]
+        ])
+      });
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9cbbd203c4e1da84',t:'MTc3MDcyODc1MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
